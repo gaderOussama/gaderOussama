@@ -1,6 +1,6 @@
 // Generates the pitch-black, pixel-aurora SVG cards used by README.md.
 // Run: node scripts/build-profile.mjs
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 
 const OUT = new URL("../profile/", import.meta.url);
 mkdirSync(OUT, { recursive: true });
@@ -197,12 +197,9 @@ repo("repo-githubtrends", "04 / LIVE · DAILY CRON", "GITHUB TRENDS", "AI AGENT 
 }
 
 /* ---------- LANGUAGES BAR ---------- */
-// Share of code bytes across public repos (same idea as GitHub's language bar).
-// Recompute by cloning the repos and summing bytes per language, then edit here.
-const LANGS = [
-  ["TypeScript", 37.4], ["Jupyter", 28.2], ["Rust", 11.8], ["JavaScript", 9.2],
-  ["CSS", 7.6], ["Python", 3.7], ["Shell", 0.9], ["Other", 1.2],
-];
+// Share of code bytes across public repos, notebooks excluded.
+// Refreshed weekly by .github/workflows/profile.yml via scripts/update-languages.mjs.
+const LANGS = JSON.parse(readFileSync(new URL("../profile/languages.json", import.meta.url), "utf8"));
 {
   const W = 880, H = 250;
   const shades = ["#ffffff", "#c9c9c9", "#9a9a9a", "#747474", "#535353", "#3a3a3a", "#2a2a2a", "#1c1c1c"];

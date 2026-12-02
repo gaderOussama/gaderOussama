@@ -6,7 +6,7 @@
 
 <a href="https://www.oussamagader.tech/"><img src="./profile/highlights.svg" width="100%" alt="Highlights: Palete AI Creative Experience Award at the GOMYCODE × NVIDIA hackathon; 280K+ followers as founder of Sidi Alouane News; now building Bud Bud."></a>
 
-<img src="./profile/languages.svg" width="100%" alt="Languages by share of code: TypeScript 37.4%, Jupyter Notebook 28.2%, Rust 11.8%, JavaScript 9.2%, CSS 7.6%, Python 3.7%, Shell 0.9%, other 1.2%.">
+<img src="./profile/languages.svg" width="100%" alt="Languages by share of code across public repos, most to least.">
 
 <img src="./profile/stack.svg" width="100%" alt="Stack: TypeScript, Next.js, React, Node.js, Python, FastAPI, Rust, Tauri, PostgreSQL, Supabase, Redis, Docker, Vercel, RAG, agents, MCP, PyTorch, Hugging Face.">
 
