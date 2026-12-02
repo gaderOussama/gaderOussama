@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="250" viewBox="0 0 880 250" role="img" aria-label="Co-Founder &amp; Tech Lead at Kweektech, Oct 2025 – Aug 2026: shipped KweekServ, SMARTAVIS and First Class Rent A Car"><title>Co-Founder &amp; Tech Lead at Kweektech, Oct 2025 – Aug 2026: shipped KweekServ, SMARTAVIS and First Class Rent A Car</title><style>
+  text{font-family:ui-monospace,'JetBrains Mono','SF Mono',Menlo,Consolas,'Liberation Mono',monospace;fill:#fff}
+  .dim{fill:#8a8a8a}.mute{fill:#5a5a5a}.inv{fill:#000}
+  .a1{animation:d1 14s ease-in-out infinite alternate}
+  .a2{animation:d2 18s ease-in-out infinite alternate}
+  .a3{animation:d3 11s ease-in-out infinite alternate}
+  @keyframes d1{from{transform:translateX(-4%)}to{transform:translateX(5%) translateY(3%)}}
+  @keyframes d2{from{transform:translateX(5%)}to{transform:translateX(-5%) translateY(-4%)}}
+  @keyframes d3{from{transform:translate(0,0)}to{transform:translate(-12%,8%)}}
+  .glow{animation:g 4s ease-in-out infinite;transform-origin:center;transform-box:fill-box}@keyframes g{0%,100%{opacity:1}50%{opacity:.7}}
+  .blink{animation:b 1.1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.a1,.a2,.a3,.glow{animation:g 4s ease-in-out infinite;transform-origin:center;transform-box:fill-box}@keyframes g{0%,100%{opacity:1}50%{opacity:.7}}
+  .blink{animation:none}}
+</style>
+  
+  <defs>
+    <filter id="blur-s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="23"/></filter>
+    <filter id="grain-s"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0"/></filter>
+    <linearGradient id="fade-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>
+  </defs>
+  <rect width="880" height="250" fill="#000"/>
+  <g filter="url(#blur-s)" opacity="0.5">
+    <path class="a1" fill="#fff" fill-opacity=".55" d="M-88 87.5 C 176 12.5, 396 137.5, 660 50 S 968.0000000000001 25, 968.0000000000001 62.5 L 968.0000000000001 105 C 704 100, 440 187.5, 176 112.5 S -88 137.5, -88 125 Z"/>
+    <path class="a2" fill="#bdbdbd" fill-opacity=".45" d="M-88 175 C 220 112.5, 484.00000000000006 237.5, 748 137.5 S 968.0000000000001 125, 968.0000000000001 150 L 968.0000000000001 180 C 704 187.5, 440 262.5, 132 205 Z"/>
+    <ellipse class="a3" cx="686.4" cy="37.5" rx="158.4" ry="30" fill="#fff" fill-opacity=".35"/>
+  </g>
+  <rect width="880" height="250" fill="url(#fade-s)"/>
+  <rect width="880" height="250" filter="url(#grain-s)"/>
+  <rect x="0.5" y="0.5" width="879" height="249" fill="none" stroke="#fff" stroke-opacity=".22"/><path d="M0.5 14.5V0.5H14.5" stroke="#fff" stroke-width="2" fill="none"/><path d="M879.5 14.5V0.5H865.5" stroke="#fff" stroke-width="2" fill="none"/><path d="M0.5 235.5V249.5H14.5" stroke="#fff" stroke-width="2" fill="none"/><path d="M879.5 235.5V249.5H865.5" stroke="#fff" stroke-width="2" fill="none"/><rect x="24" y="0" width="104.80000000000001" height="18" fill="#fff"/><text x="32" y="13" font-size="11" class="inv" letter-spacing="1">03 / SHIPPED</text><path class="" d="M848.00,19.00L848.29,29.29L850.64,27.36L848.71,29.71L854.82,30.00L848.71,30.29L850.64,32.64L848.29,30.71L848.00,38.58L847.71,30.71L845.36,32.64L847.29,30.29L841.18,30.00L847.29,29.71L845.36,27.36L847.71,29.29Z" fill="#fff"/>
+  <text x="40" y="62" font-size="22" font-weight="800">4 PRODUCTS IN PRODUCTION</text>
+  <text x="840" y="62" font-size="12" class="dim" text-anchor="end" letter-spacing="1">CO-FOUNDER &amp; TECH LEAD @ KWEEKTECH · OCT 2025 – AUG 2026</text>
+  <rect x="40" y="78" width="800" height="1" fill="#fff" fill-opacity=".3"/>
+  
+    <text x="40" y="122" font-size="11" class="mute">01</text>
+    <text x="40" y="148" font-size="20" font-weight="800" letter-spacing="-.5">KWEEKSERV</text>
+    <text x="40" y="170" font-size="12">HORECA platform</text>
+    <text x="40" y="192" font-size="11.5" class="dim">QR ordering, kitchen</text><text x="40" y="208" font-size="11.5" class="dim">management, waiter tools</text><text x="40" y="224" font-size="11.5" class="dim">&amp; business dashboards</text><rect x="306.6666666666667" y="96" width="1" height="124" fill="#fff" fill-opacity=".2"/>
+    <text x="326.6666666666667" y="122" font-size="11" class="mute">02</text>
+    <text x="326.6666666666667" y="148" font-size="20" font-weight="800" letter-spacing="-.5">SMARTAVIS</text>
+    <text x="326.6666666666667" y="170" font-size="12">QR / NFC experience</text>
+    <text x="326.6666666666667" y="192" font-size="11.5" class="dim">Digital experience for</text><text x="326.6666666666667" y="208" font-size="11.5" class="dim">businesses and their</text><text x="326.6666666666667" y="224" font-size="11.5" class="dim">customers</text><rect x="573.3333333333334" y="96" width="1" height="124" fill="#fff" fill-opacity=".2"/>
+    <text x="593.3333333333334" y="122" font-size="11" class="mute">03</text>
+    <text x="593.3333333333334" y="148" font-size="20" font-weight="800" letter-spacing="-.5">FIRST CLASS</text>
+    <text x="593.3333333333334" y="170" font-size="12">Rent-a-car platform</text>
+    <text x="593.3333333333334" y="192" font-size="11.5" class="dim">Multilingual, built for</text><text x="593.3333333333334" y="208" font-size="11.5" class="dim">SEO and online</text><text x="593.3333333333334" y="224" font-size="11.5" class="dim">acquisition</text></svg>
