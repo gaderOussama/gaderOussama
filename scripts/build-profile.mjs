@@ -10,8 +10,8 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /* ------------------------------------------------------------------ *
  * Pixel aurora: a curtain-like brightness field, Bayer-dithered and
- * quantised to a few greys, drawn as square cells. Two phase-shifted
- * frames crossfade so the aurora "breathes".
+ * quantised to a few greys, drawn as square cells. Three phase-shifted
+ * frames crossfade back and forth with easing so the aurora drifts smoothly.
  * ------------------------------------------------------------------ */
 const GREYS = ["#141414", "#262626", "#3b3b3b", "#575757", "#7d7d7d", "#b3b3b3", "#ffffff"];
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((r) => r.map((v) => (v + 0.5) / 16));
@@ -61,18 +61,21 @@ function pixelFrame(w, h, cell, t, seed, gain, hole) {
 
 function aurora(w, h, { seed = 0, gain = 1, cell = 10, hole } = {}) {
   return `<rect width="${w}" height="${h}" fill="#000"/>
-  <g class="fa">${pixelFrame(w, h, cell, 0, seed, gain, hole)}</g>
-  <g class="fb">${pixelFrame(w, h, cell, 0.9, seed, gain, hole)}</g>`;
+  <g>${pixelFrame(w, h, cell, 0, seed, gain, hole)}</g>
+  <g class="fb">${pixelFrame(w, h, cell, 0.35, seed, gain, hole)}</g>
+  <g class="fc">${pixelFrame(w, h, cell, 0.7, seed, gain, hole)}</g>`;
 }
 
 const style = `<style>
   text{font-family:${FONT};fill:#fff}
   .dim{fill:#9a9a9a}.mute{fill:#5e5e5e}.inv{fill:#000}
-  .fb{opacity:0;animation:x 7s steps(14) infinite alternate}
-  @keyframes x{to{opacity:1}}
-  .glow{animation:g 3.6s steps(6) infinite}@keyframes g{50%{opacity:.55}}
+  .fb,.fc{opacity:0;animation:9s ease-in-out infinite alternate}
+  .fb{animation-name:xb}.fc{animation-name:xc}
+  @keyframes xb{0%{opacity:0}50%,100%{opacity:1}}
+  @keyframes xc{0%,50%{opacity:0}100%{opacity:1}}
+  .glow{animation:g 4s ease-in-out infinite}@keyframes g{50%{opacity:.55}}
   .blink{animation:b 1.1s steps(1) infinite}@keyframes b{50%{opacity:0}}
-  @media (prefers-reduced-motion:reduce){.fb,.glow,.blink{animation:none}}
+  @media (prefers-reduced-motion:reduce){.fb,.fc,.glow,.blink{animation:none}}
 </style>`;
 
 // Signature: the north star. 8 rays, long vertical axis, razor-thin waist.
