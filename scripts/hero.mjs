@@ -1,5 +1,5 @@
 // Profile hero: a distant galaxy and the North Star. The intro plays once, then stays calm.
-// Writes profile/hero-dark.svg (inside a pitch-black rounded panel) and profile/hero-light.svg.
+// Writes profile/hero-dark.svg and profile/hero-light.svg, each inside a flat, sharp-edged panel.
 // Run: npm ci && node scripts/hero.mjs
 import opentype from "opentype.js";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -154,9 +154,11 @@ function flareDef(th) {
 function svg(name, theme, title, body) {
   const th = THEMES[theme];
   const inner = `${commonCss(th)}${flareDef(th)}${body}`;
-  const content = theme === "dark"
-    ? `<defs><clipPath id="hp"><rect x="8" y="8" width="${W - 16}" height="${H - 16}" rx="40"/></clipPath><linearGradient id="he" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient></defs><g clip-path="url(#hp)"><rect width="${W}" height="${H}" fill="#000"/>${inner}</g><rect x="8.5" y="8.5" width="${W - 17}" height="${H - 17}" rx="40" fill="none" stroke="url(#he)"/>`
-    : inner;
+  // Flat, sharp-edged panel with a hairline edge: pitch black in dark theme, white in light theme.
+  const base = theme === "dark" ? "#000000" : "#ffffff", hair = theme === "dark" ? "#f5f5f7" : "#1d1d1f";
+  // The hero is 1200 wide but shown at the 880 width of the other panels: scale inset and border to match.
+  const k = W / 880, m = 8 * k, sw = +(1 * k).toFixed(2), e = m + sw / 2;
+  const content = `<defs><clipPath id="hp"><rect x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}"/></clipPath></defs><rect width="${W}" height="${H}" fill="${base}"/><g clip-path="url(#hp)">${inner}</g><rect x="${e.toFixed(2)}" y="${e.toFixed(2)}" width="${(W - 2 * e).toFixed(2)}" height="${(H - 2 * e).toFixed(2)}" fill="none" stroke="${hair}" stroke-width="${sw}"/>`;
   writeFileSync(`${OUT}${name}-${theme}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><title>${title}</title>${content}</svg>\n`);
   kfCss = "";
 }
