@@ -1,281 +1,164 @@
-// Generates the pitch-black, pixel-aurora SVG cards used by README.md.
-// Run: node scripts/build-profile.mjs
-import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+// Profile sections: pitch-black glass panels (dark theme) and frosted white panels (light theme).
+// Writes profile/<name>-<theme>.svg. Text is converted to outlines (Geist), logos come from Simple Icons.
+// The languages panel reads profile/languages.json, which scripts/update-languages.mjs refreshes weekly.
+// Run: npm ci && node scripts/build-profile.mjs
+import opentype from "opentype.js";
+import * as si from "simple-icons";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const OUT = new URL("../profile/", import.meta.url);
-mkdirSync(OUT, { recursive: true });
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const FD = ROOT + "node_modules/geist/dist/fonts/";
+const load = (f) => { const b = readFileSync(FD + f); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const F = { regular: load("geist-sans/Geist-Regular.ttf"), medium: load("geist-sans/Geist-Medium.ttf"), semibold: load("geist-sans/Geist-SemiBold.ttf"), mono: load("geist-mono/GeistMono-Regular.ttf") };
+const LANGS = JSON.parse(readFileSync(ROOT + "profile/languages.json", "utf8"));
 
-const FONT = `ui-monospace,'JetBrains Mono','SF Mono',Menlo,Consolas,'Liberation Mono',monospace`;
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/* ------------------------------------------------------------------ *
- * Pixel aurora: a curtain-like brightness field, Bayer-dithered and
- * quantised to a few greys, drawn as square cells. Three phase-shifted
- * frames crossfade back and forth with easing so the aurora drifts smoothly.
- * ------------------------------------------------------------------ */
-const GREYS = ["#141414", "#262626", "#3b3b3b", "#575757", "#7d7d7d", "#b3b3b3", "#ffffff"];
-const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((r) => r.map((v) => (v + 0.5) / 16));
-
-function field(u, v, t, seed, hole) {
-  // u,v in 0..1 ; t = phase ; seed varies the shape per card
-  const s = seed * 1.7;
-  let f = 0;
-  const ribbons = [
-    { y: 0.32, a: 0.13, k: 5.5, p: 0.3, w: 0.11, amp: 1.0 },
-    { y: 0.55, a: 0.1, k: 7.5, p: 2.1, w: 0.08, amp: 0.7 },
-    { y: 0.18, a: 0.08, k: 3.2, p: 4.0, w: 0.07, amp: 0.55 },
-  ];
-  for (const r of ribbons) {
-    const yc = r.y + r.a * Math.sin(u * r.k + r.p + s + t) + 0.03 * Math.sin(u * 23 + s - t * 2);
-    const d = (v - yc) / r.w;
-    // asymmetric: sharp lower edge, long soft upper glow (like real curtains)
-    const g = d > 0 ? Math.exp(-d * d * 2.2) : Math.exp(-d * d * 0.35);
-    const curtain = 0.62 + 0.38 * Math.sin(u * 61 + s * 3 + t * 1.5) * Math.sin(u * 17 - t);
-    f += r.amp * g * curtain;
-  }
-  f *= 0.55 + 0.45 * Math.sin(u * 2.4 + s + 0.6); // fade across width
-  f *= 1 - Math.max(0, v - 0.55) * 1.6; // darker towards the bottom
-  if (hole) {
-    // soften the aurora behind big type so it stays readable
-    const [x0, y0, x1, y1] = hole;
-    const dx = Math.max(x0 - u, 0, u - x1) * 8, dy = Math.max(y0 - v, 0, v - y1) * 8;
-    f *= 1 - 0.75 * Math.exp(-(dx * dx + dy * dy));
-  }
-  return Math.max(0, Math.min(1, f));
-}
-
-function pixelFrame(w, h, cell, t, seed, gain, hole) {
-  const cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
-  const paths = GREYS.map(() => []);
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const f = field(i / cols, j / rows, t, seed, hole) * gain;
-      const q = f * (GREYS.length) + (BAYER[j % 4][i % 4] - 0.5) * 1.1;
-      const lvl = Math.min(GREYS.length - 1, Math.floor(q));
-      if (lvl < 0) continue;
-      paths[lvl].push(`M${i * cell} ${j * cell}h${cell - 1}v${cell - 1}h-${cell - 1}z`);
-    }
-  }
-  return paths.map((p, l) => (p.length ? `<path fill="${GREYS[l]}" d="${p.join("")}"/>` : "")).join("");
-}
-
-function aurora(w, h, { seed = 0, gain = 1, cell = 10, hole } = {}) {
-  return `<rect width="${w}" height="${h}" fill="#000"/>
-  <g>${pixelFrame(w, h, cell, 0, seed, gain, hole)}</g>
-  <g class="fb">${pixelFrame(w, h, cell, 0.35, seed, gain, hole)}</g>
-  <g class="fc">${pixelFrame(w, h, cell, 0.7, seed, gain, hole)}</g>`;
-}
-
-const style = `<style>
-  text{font-family:${FONT};fill:#fff}
-  .dim{fill:#9a9a9a}.mute{fill:#5e5e5e}.inv{fill:#000}
-  .fb,.fc{opacity:0;animation:9s ease-in-out infinite alternate}
-  .fb{animation-name:xb}.fc{animation-name:xc}
-  @keyframes xb{0%{opacity:0}50%,100%{opacity:1}}
-  @keyframes xc{0%,50%{opacity:0}100%{opacity:1}}
-  .glow{animation:g 4s ease-in-out infinite}@keyframes g{50%{opacity:.55}}
-  .blink{animation:b 1.1s steps(1) infinite}@keyframes b{50%{opacity:0}}
-  @media (prefers-reduced-motion:reduce){.fb,.fc,.glow,.blink{animation:none}}
-</style>`;
-
-// Signature: the north star. 8 rays, long vertical axis, razor-thin waist.
-function northStar(cx, cy, R, fill = "#fff") {
-  const pt = (a, r) => `${(cx + Math.sin(a) * r).toFixed(2)},${(cy - Math.cos(a) * r).toFixed(2)}`;
-  const lens = [R, R * 0.34, R * 0.62, R * 0.34, R * 0.78, R * 0.34, R * 0.62, R * 0.34];
-  const waist = R * 0.07;
-  let d = "";
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    d += (i ? "L" : "M") + pt(a, lens[i]) + "L" + pt(a + Math.PI / 8, waist);
-  }
-  return `<path d="${d}Z" fill="${fill}"/>`;
-}
-
-// Sharp frame: hairline border, square corner ticks, white tab label, small star.
-function frame(w, h, label, star = true) {
-  const t = 14, m = 0.5;
-  const ticks = [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]
-    .map(([x, y, dx, dy]) => `<path d="M${x} ${y + dy * t}V${y}H${x + dx * t}" stroke="#fff" stroke-width="2" fill="none"/>`).join("");
-  const lab = label
-    ? `<rect x="24" y="0" width="${label.length * 7.4 + 16}" height="18" fill="#fff"/><text x="32" y="13" font-size="11" class="inv" letter-spacing="1">${esc(label)}</text>`
-    : "";
-  return `<rect x="${m}" y="${m}" width="${w - 1}" height="${h - 1}" fill="none" stroke="#fff" stroke-opacity=".25"/>${ticks}${lab}${star ? northStar(w - 30, 28, 10) : ""}`;
-}
-
-// Text on aurora gets a black plate so it always reads.
-const plate = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`;
-
-const chips = (x, y, items, size = 11) => {
-  let cx = x, out = "";
-  for (const it of items) {
-    const cw = it.length * size * 0.61 + 16;
-    out += `<rect x="${cx}" y="${y}" width="${cw}" height="22" fill="#000" stroke="#fff" stroke-opacity=".4"/><text x="${cx + 8}" y="${y + 15}" font-size="${size}">${esc(it)}</text>`;
-    cx += cw + 6;
-  }
-  return out;
+const TH = {
+  dark: { ink: "#f5f5f7", sub: "#8e8e93", faint: "#5c5c60", base: "#000000", glass: "#ffffff", glassA: 0.035, glow: "#ffffff", glowA: 0.075, warm: "#f4e2bf", warmA: 0.06, edgeA: [0.38, 0.06, 0.16], edge: "#ffffff", chip: "#ffffff", chipA: 0.07, chipEdge: 0.14, logo: "#f5f5f7", shades: ["#f5f5f7", "#c7c7cc", "#9b9ba1", "#74747a", "#55555a", "#3f3f44", "#303034", "#26262a"] },
+  light: { ink: "#1d1d1f", sub: "#6e6e73", faint: "#aeaeb2", base: "#f5f5f7", glass: "#ffffff", glassA: 0.55, glow: "#ffffff", glowA: 0.9, warm: "#e9dcc4", warmA: 0.35, edgeA: [0.14, 0.05, 0.1], edge: "#000000", chip: "#ffffff", chipA: 0.85, chipEdge: 0.08, logo: "#1d1d1f", shades: ["#1d1d1f", "#48484a", "#6e6e73", "#8e8e93", "#aeaeb2", "#c7c7cc", "#d8d8dc", "#e5e5ea"] },
 };
 
-const svg = (name, w, h, title, body) =>
-  writeFileSync(new URL(`${name}.svg`, OUT),
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${style}${body}</svg>\n`);
+/* ---------- content ---------- */
+const PROJECTS = [
+  { id: "taskx", name: "TaskX", status: "In progress", line: "An always-on-top Windows panel that keeps one log and one next step for every project.", detail: "1.7 MB installer · ~30 MB RAM · built-in MCP server", tags: ["Rust", "Tauri", "Win32", "MCP"], cta: "View on GitHub" },
+  { id: "readerx", name: "ReaderX", status: "In progress", line: "A desktop bookshelf for PDFs and EPUBs that never loses your place.", detail: "Content-hash identity · sandboxed EPUBs · 198 tests", tags: ["Rust", "Tauri 2", "PDF.js", "Security"], cta: "View on GitHub" },
+  { id: "micromanus", name: "MicroManus", status: "Live", line: "An open-source deep-research agent that works across five LLM providers.", detail: "Tool-calling loop · per-chat cost tracking · Stripe credits", tags: ["Next.js", "Supabase", "Stripe", "Agents"], cta: "View on GitHub" },
+  { id: "githubtrends", name: "GitHub Trends", status: "Live", line: "A daily radar of the rising repos that make AI agents better.", detail: "Claude skills · MCP servers · memory tools · refreshed every morning", tags: ["TypeScript", "GitHub API", "Actions", "Vercel"], cta: "Open the site" },
+];
+const HIGHLIGHTS = [
+  { big: "Winner", label: "Palete AI Creative Experience Award", sub: "GOMYCODE × NVIDIA hackathon, 2026" },
+  { big: "280K+", label: "Followers grown from zero", sub: "Founder, Sidi Alouane News" },
+  { big: "M.Sc.", label: "Data Science, in progress", sub: "ISIMM · Université de Monastir" },
+];
+// [label, simple-icons key or null (monogram)]
+const STACK = [
+  ["Build", [["TypeScript", "typescript"], ["Next.js", "nextdotjs"], ["React", "react"], ["Node.js", "nodedotjs"], ["Python", "python"], ["FastAPI", "fastapi"], ["Rust", "rust"], ["Tauri", "tauri"], ["Tailwind CSS", "tailwindcss"]]],
+  ["Data & infra", [["PostgreSQL", "postgresql"], ["Supabase", "supabase"], ["Redis", "redis"], ["Convex", "convex"], ["Docker", "docker"], ["Vercel", "vercel"], ["Grafana", "grafana"], ["Git", "git"]]],
+  ["AI & ML", [["PyTorch", "pytorch"], ["Hugging Face", "huggingface"], ["TensorFlow", "tensorflow"], ["scikit-learn", "scikitlearn"], ["MCP", "modelcontextprotocol"], ["Gemini", "googlegemini"]]],
+  ["Integrations", [["Stripe", "stripe"], ["Telegram", "telegram"], ["Twilio", null]]],
+  ["AI tools", [["Claude Code", "claude"], ["Codex", null], ["Trae", "trae"], ["Kimi", "kimi"], ["GLM", null]]],
+];
+const CONCEPTS = "RAG · agent systems · tool calling · multi-provider LLMs · XGBoost · random forests · CNNs · RNNs / LSTMs · transformers";
+const LINKS = [{ id: "portfolio", label: "Portfolio", sub: "oussamagader.tech" }, { id: "github", label: "GitHub", sub: "@gaderOussama" }, { id: "linkedin", label: "LinkedIn", sub: "Oussama Gader" }, { id: "email", label: "Email", sub: "Say hello" }];
 
-/* ---------- HEADER ---------- */
-{
-  const W = 880, H = 460;
-  svg("header", W, H, "Oussama Gader — Full-stack & product engineer in Monastir, Tunisia. I build software. I care about the problem behind it.", `
-  ${aurora(W, H, { seed: 0, gain: 1.1, hole: [0.03, 0.22, 0.47, 0.66] })}
-  ${frame(W, H, "~/gaderOussama", false)}
-  ${plate(36, 44, 330, 22)}<text x="44" y="60" font-size="12" class="dim" letter-spacing="2">MONASTIR, TUNISIA · OPEN TO REMOTE</text>
-  ${plate(W - 214, 44, 178, 22)}<text x="${W - 44}" y="60" font-size="12" text-anchor="end" letter-spacing="2"><tspan class="dim">STATUS </tspan>■ SHIPPING</text>
+/* ---------- helpers ---------- */
+function measure(s, size, w = "regular", ls = 0) { const f = F[w]; const g = f.stringToGlyphs(s); return g.reduce((a, x) => a + x.advanceWidth * (size / f.unitsPerEm), 0) + ls * Math.max(0, g.length - 1); }
+function txt(s, { x = 0, y, size, w = "regular", fill, anchor = "start", ls = 0 }) {
+  const f = F[w]; const gl = f.stringToGlyphs(s); const width = measure(s, size, w, ls);
+  let cx = anchor === "middle" ? x - width / 2 : anchor === "end" ? x - width : x; let d = "";
+  for (const g of gl) { d += g.getPath(cx, y, size).toPathData(1); cx += g.advanceWidth * (size / f.unitsPerEm) + ls; }
+  return `<path fill="${fill}" d="${d}"/>`;
+}
+function wrap(s, size, maxW, w = "regular") { const words = s.split(" "); const lines = []; let cur = ""; for (const wd of words) { const t = cur ? cur + " " + wd : wd; if (measure(t, size, w) > maxW && cur) { lines.push(cur); cur = wd; } else cur = t; } if (cur) lines.push(cur); return lines; }
+const arrow = (x, y, s, c, sw = 1.6) => `<path d="M${x} ${y + s}L${x + s} ${y}M${x + s * 0.3} ${y}H${x + s}V${y + s * 0.7}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const star4 = (cx, cy, s, c) => { const w = s * 0.2; return `<path d="M${cx} ${cy - s}L${cx + w} ${cy - w}L${cx + s} ${cy}L${cx + w} ${cy + w}L${cx} ${cy + s}L${cx - w} ${cy + w}L${cx - s} ${cy}L${cx - w} ${cy - w}Z" fill="${c}"/>`; };
+function logo(key, label, x, y, s, t) {
+  if (key) { const ic = si["si" + key[0].toUpperCase() + key.slice(1)]; return `<path transform="translate(${x} ${y}) scale(${s / 24})" d="${ic.path}" fill="${t.logo}"/>`; }
+  return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * 0.28}" fill="none" stroke="${t.logo}" stroke-width="1.4"/>${txt(label[0], { x: x + s / 2, y: y + s * 0.72, size: s * 0.62, w: "semibold", fill: t.logo, anchor: "middle" })}`;
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-  <text x="36" y="196" font-size="92" font-weight="800" letter-spacing="-4">OUSSAMA</text>
-  <text x="36" y="288" font-size="92" font-weight="800" letter-spacing="-4">GADER<tspan class="blink">_</tspan></text>
+// Glass panel: base, blurred light leaks seen through frosted glass, sheen, gradient hairline edge.
+let pid = 0;
+function panel(x, y, w, h, r, t, seed = 1, { glows = 3, warm = true } = {}) {
+  const id = `g${pid++}`, rand = rng(seed * 97 + 13);
+  let blobs = "";
+  for (let i = 0; i < glows; i++) {
+    const bx = x + rand() * w, by = y + (i === 0 ? -0.1 : rand()) * h, br = Math.min(170, Math.min(w, h) * (0.35 + rand() * 0.35));
+    blobs += `<ellipse cx="${bx.toFixed(0)}" cy="${by.toFixed(0)}" rx="${(br * 1.5).toFixed(0)}" ry="${br.toFixed(0)}" fill="${t.glow}" fill-opacity="${(t.glowA * (0.6 + rand() * 0.6)).toFixed(3)}"/>`;
+  }
+  if (warm) blobs += `<ellipse cx="${(x + w * (0.15 + rand() * 0.7)).toFixed(0)}" cy="${(y + h * 1.05).toFixed(0)}" rx="${(w * 0.35).toFixed(0)}" ry="${Math.min(140, h * 0.4).toFixed(0)}" fill="${t.warm}" fill-opacity="${t.warmA}"/>`;
+  return `<defs>
+    <clipPath id="${id}c"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
+    <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.round(Math.min(60, Math.min(w, h) * 0.18))}"/></filter>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${t === TH.dark ? 0.07 : 0.6}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="${id}e" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.edge}" stop-opacity="${t.edgeA[0]}"/><stop offset=".5" stop-color="${t.edge}" stop-opacity="${t.edgeA[1]}"/><stop offset="1" stop-color="${t.edge}" stop-opacity="${t.edgeA[2]}"/></linearGradient>
+  </defs>
+  <g clip-path="url(#${id}c)"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${t.base}"/><g filter="url(#${id}b)">${blobs}</g>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${t.glass}" fill-opacity="${t.glassA}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}s)"/></g>
+  <rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="url(#${id}e)"/>`;
+}
+const chip = (x, y, w, h, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${t.chip}" fill-opacity="${t.chipA}" stroke="${t === TH.dark ? "#fff" : "#000"}" stroke-opacity="${t.chipEdge}"/>`;
 
-  <g class="glow">${northStar(W - 150, 186, 86)}</g>
-
-  ${plate(0, 312, W, H - 312)}
-  <rect x="40" y="312" width="${W - 80}" height="1" fill="#fff" fill-opacity=".35"/>
-  <text x="40" y="342" font-size="15" letter-spacing="1.5">FULL-STACK &amp; PRODUCT ENGINEER <tspan class="mute">/</tspan> M.SC. DATA SCIENCE</text>
-  <text x="40" y="370" font-size="14" class="dim">&gt; I build software. I care about the problem behind it.</text>
-  <text x="40" y="394" font-size="12" class="mute">The North Star is not the destination. It is a reference point when everything else is moving.</text>
-
-  <rect x="40" y="410" width="${W - 80}" height="30" fill="#fff"/>
-  <text x="54" y="430" font-size="13" class="inv" letter-spacing="1">idea  →  code  →  product  →  real users</text>
-  <text x="${W - 54}" y="430" font-size="13" class="inv" text-anchor="end" letter-spacing="1">NOW BUILDING: BUD BUD ✦</text>
-  <rect x="0" y="${H - 1}" width="${W}" height="1" fill="#fff" fill-opacity=".25"/>`);
+const STYLE = `<style>.fade{animation:fi 1s cubic-bezier(.22,.61,.36,1) both}@keyframes fi{from{opacity:0;transform:translateY(10px)}}@media (prefers-reduced-motion:reduce){.fade{animation:none}}</style>`;
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+function out(layout, name, theme, w, h, title, body) {
+  mkdirSync(ROOT + "profile", { recursive: true });
+  writeFileSync(`${ROOT}profile/${name}-${theme}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${STYLE}<g class="fade">${body}</g></svg>\n`);
 }
 
-/* ---------- REPO CARDS ---------- */
-function repo(name, idx, title, kicker, desc, tags, foot, seed) {
-  const W = 440, H = 300;
-  const lines = desc.map((l, i) => `<text x="28" y="${146 + i * 20}" font-size="13" class="dim">${esc(l)}</text>`).join("");
-  svg(name, W, H, `${title}: ${desc.join(" ")}`, `
-  ${aurora(W, H, { seed, gain: 0.85 })}
-  ${plate(0, 120, W, H - 120)}
-  ${frame(W, H, idx)}
-  ${plate(24, 52, kicker.length * 8.2 + 10, 20)}<text x="28" y="66" font-size="11" class="dim" letter-spacing="2">${esc(kicker)}</text>
-  ${plate(20, 80, title.length * 23 + 14, 44)}<text x="26" y="114" font-size="38" font-weight="800" letter-spacing="-1.5">${esc(title)}</text>
-  ${lines}
-  ${chips(28, 212, tags, 10.5)}
-  <rect x="0" y="${H - 40}" width="${W}" height="40" fill="#fff"/>
-  <text x="28" y="${H - 15}" font-size="12" class="inv" letter-spacing="1">${esc(foot)}</text>
-  <text x="${W - 28}" y="${H - 15}" font-size="14" class="inv" text-anchor="end">↗</text>`);
-}
-repo("repo-taskx", "01 / RUST · TAURI", "TASKX", "ALWAYS-ON-TOP PROJECT PANEL",
-  ["One log + one next step per project.", "1.7 MB installer, ~30 MB RAM, native", "Win32 animation, built-in MCP server."],
-  ["Rust", "Tauri", "Win32", "MCP"], "github.com/gaderOussama/TaskX", 1);
-repo("repo-readerx", "02 / RUST · SECURITY", "READERX", "DESKTOP PDF & EPUB BOOKSHELF",
-  ["Content-hash identity, crash-safe saves,", "5-layer EPUB sandbox, Obsidian sync.", "127 Rust + 71 JS tests, zero network."],
-  ["Rust", "Tauri 2", "PDF.js", "foliate-js"], "github.com/gaderOussama/readerx", 2);
-repo("repo-micromanus", "03 / OPEN SOURCE · LIVE", "MICROMANUS", "DEEP-RESEARCH AI AGENT",
-  ["Tool-calling agent: search, fetch, PDF", "reports. BYO keys for 5 LLM providers,", "AES-256 at rest, Stripe credits."],
-  ["Next.js", "Supabase", "Stripe", "Agents"], "live demo · github", 3);
-repo("repo-githubtrends", "04 / LIVE · DAILY CRON", "GITHUB TRENDS", "AI AGENT TOOLING RADAR",
-  ["Tracks rising repos that make agents", "better: Claude skills, MCP servers,", "memory tools. Refreshes every morning."],
-  ["TypeScript", "GitHub API", "Actions", "Vercel"], "githubtrends-five.vercel.app", 4);
+const W = 880, M = 8, R = 30; // full width, inset (gives 16px gutters), corner radius
 
-/* ---------- HIGHLIGHTS ---------- */
-{
-  const W = 880, H = 210;
-  const items = [
-    ["AWARD", "Palete AI Creative", "Experience Award", "Tempo · GOMYCODE × NVIDIA", "hackathon, Sep 2026"],
-    ["AUDIENCE", "280K+ followers", "grown from zero", "Founder, Sidi Alouane News", "since 2018"],
-    ["NOW", "Bud Bud", "accountability buddy", "AI · Telegram · Gemini", "in Tunisian Derja"],
-  ];
-  const colW = (W - 80) / 3;
-  const cols = items.map(([k, a, b, c, d], i) => {
-    const x = 40 + i * colW + (i ? 22 : 0);
-    return `${i ? `<rect x="${40 + i * colW}" y="70" width="1" height="112" fill="#fff" fill-opacity=".25"/>` : ""}
-    <rect x="${x}" y="70" width="${k.length * 7.6 + 14}" height="18" fill="#fff"/><text x="${x + 7}" y="83" font-size="11" class="inv" letter-spacing="1.5">${k}</text>
-    <text x="${x}" y="118" font-size="19" font-weight="800">${esc(a)}</text>
-    <text x="${x}" y="140" font-size="13">${esc(b)}</text>
-    <text x="${x}" y="164" font-size="11.5" class="dim">${esc(c)}</text>
-    <text x="${x}" y="181" font-size="11.5" class="dim">${esc(d)}</text>`;
-  }).join("");
-  svg("highlights", W, H, "Highlights: Palete AI Creative Experience Award (GOMYCODE × NVIDIA hackathon); 280K+ followers grown as founder of Sidi Alouane News; now building Bud Bud.", `
-  ${aurora(W, H, { seed: 5, gain: 0.45 })}
-  ${plate(0, 40, W, H - 40)}
-  ${frame(W, H, "05 / HIGHLIGHTS")}
-  ${cols}`);
+/* ---------- shared pieces ---------- */
+function titlePanel(L, name, eyebrow, title, theme, seed) {
+  const t = TH[theme], H = 172;
+  out(L, name, theme, W, H, `${eyebrow}. ${title}`, panel(M, M, W - 2 * M, H - 2 * M, R, t, seed, { glows: 2 }) + txt(eyebrow, { x: 48, y: 82, size: 17, w: "medium", fill: t.sub }) + txt(title, { x: 48, y: 128, size: 42, w: "semibold", fill: t.ink, ls: -1.3 }));
 }
-
-/* ---------- LANGUAGES BAR ---------- */
-// Share of code bytes across public repos, notebooks excluded.
-// Refreshed weekly by .github/workflows/profile.yml via scripts/update-languages.mjs.
-const LANGS = JSON.parse(readFileSync(new URL("../profile/languages.json", import.meta.url), "utf8"));
-{
-  const W = 880, H = 250;
-  const shades = ["#ffffff", "#c9c9c9", "#9a9a9a", "#747474", "#535353", "#3a3a3a", "#2a2a2a", "#1c1c1c"];
-  const bx = 40, by = 96, bw = W - 80, bh = 26;
-  let x = bx, bar = "";
-  LANGS.forEach(([n, p], i) => {
-    const w = (bw * p) / 100;
-    bar += `<rect x="${x.toFixed(2)}" y="${by}" width="${Math.max(1, w - 2).toFixed(2)}" height="${bh}" fill="${shades[i]}"/>`;
-    x += w;
+function linksAndFooter(L, theme) {
+  const t = TH[theme];
+  LINKS.forEach((l, i) => {
+    const b = panel(M, M, 220 - 2 * M, 96 - 2 * M, 24, t, 40 + i, { glows: 1, warm: false }) + txt(l.label, { x: 30, y: 50, size: 19, w: "semibold", fill: t.ink }) + arrow(186, 36, 10, t.ink) + txt(l.sub, { x: 30, y: 72, size: 13.5, fill: t.sub });
+    out(L, `l-${l.id}`, theme, 220, 96, l.label, b);
   });
-  const legend = LANGS.map(([n, p], i) => {
-    const c = i % 4, r = Math.floor(i / 4);
-    const lx = 40 + c * ((W - 80) / 4), ly = 160 + r * 34;
-    return `<rect x="${lx}" y="${ly - 11}" width="12" height="12" fill="${shades[i]}" stroke="#fff" stroke-opacity=".5"/>
-      <text x="${lx + 22}" y="${ly}" font-size="13">${esc(n)}</text><text x="${lx + (W - 80) / 4 - 22}" y="${ly}" font-size="13" class="dim" text-anchor="end">${p.toFixed(1)}%</text>`;
-  }).join("");
-  svg("languages", W, H, "Languages by share of code: " + LANGS.map(([n, p]) => `${n} ${p}%`).join(", "), `
-  ${aurora(W, H, { seed: 6, gain: 0.4 })}
-  ${plate(0, 40, W, H - 40)}
-  ${frame(W, H, "06 / LANGUAGES")}
-  <text x="40" y="70" font-size="22" font-weight="800">MOST USED, MOST TO LEAST</text>
-  <text x="${W - 40}" y="70" font-size="11" class="dim" text-anchor="end" letter-spacing="1">BY BYTES ACROSS PUBLIC REPOS</text>
-  <rect x="${bx - 4}" y="${by - 4}" width="${bw + 8}" height="${bh + 8}" fill="none" stroke="#fff" stroke-opacity=".5"/>
-  ${bar}
-  ${legend}`);
+  const H = 210;
+  out(L, "footer", theme, W, H, "Walk north. The path isn't always clear. The destination is.",
+    panel(M, M, W - 2 * M, H - 2 * M, R, t, 77, { glows: 2 }) + star4(W / 2, 74, 15, t.ink) + txt("Walk north.", { x: W / 2, y: 134, size: 19, w: "medium", fill: t.ink, anchor: "middle" }) + txt("The path isn't always clear. The destination is.", { x: W / 2, y: 162, size: 15, fill: t.sub, anchor: "middle" }));
+}
+function langBar(t, x, y, bw, h) {
+  let b = `<clipPath id="lb${pid}"><rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="${h / 2}"/></clipPath><g clip-path="url(#lb${pid})">`; let cx = x;
+  LANGS.forEach(([n, p], i) => { const w = (bw * p) / 100; b += `<rect x="${cx.toFixed(1)}" y="${y}" width="${(w - 2).toFixed(1)}" height="${h}" fill="${t.shades[i]}"/>`; cx += w; });
+  return b + "</g>";
+}
+function langLegend(t, x, y, bw, size = 15) {
+  return LANGS.map(([n, p], i) => { const cx = x + (i % 4) * (bw / 4), cy = y + Math.floor(i / 4) * 34; return `<circle cx="${cx + 5}" cy="${cy - 5}" r="5" fill="${t.shades[i]}"/>${txt(n, { x: cx + 18, y: cy, size, w: "medium", fill: t.ink })}${txt(`${p.toFixed(1)}%`, { x: cx + 24 + measure(n, size, "medium"), y: cy, size, fill: t.sub })}`; }).join("");
 }
 
-/* ---------- STACK ---------- */
-{
-  const W = 880, H = 330;
-  const rows = [
-    ["BUILD", ["TypeScript", "Next.js", "React", "Node.js", "Python", "FastAPI", "Rust", "Tauri", "Tailwind"]],
-    ["DATA / INFRA", ["PostgreSQL", "Supabase", "Redis", "Convex", "Docker", "Vercel", "Grafana", "Git"]],
-    ["AI / AGENTS", ["RAG", "pgvector", "Agent systems", "Tool calling", "MCP", "Multi-provider LLMs"]],
-    ["ML", ["PyTorch", "Hugging Face", "XGBoost", "Random Forest", "CNNs", "RNNs / LSTMs", "Transformers"]],
-    ["INTEGRATIONS", ["Stripe", "Twilio", "Telegram", "Gemini", "Whisper"]],
-    ["AI TOOLS", ["Claude Code", "Codex", "Trae", "Kimi", "GLM"]],
-  ];
-  const body = rows.map(([k, v], i) => {
-    const y = 92 + i * 38;
-    return `<text x="40" y="${y + 15}" font-size="12" class="dim" letter-spacing="2">${k}</text>${chips(170, y, v, 11)}`;
-  }).join("");
-  svg("stack", W, H, "Stack: " + rows.map(([k, v]) => `${k}: ${v.join(", ")}`).join("; "), `
-  ${aurora(W, H, { seed: 7, gain: 0.4 })}
-  ${plate(0, 40, W, H - 40)}
-  ${frame(W, H, "07 / STACK")}
-  <text x="40" y="66" font-size="22" font-weight="800">WHAT I BUILD WITH</text>
-  <text x="${W - 40}" y="66" font-size="11" class="dim" text-anchor="end" letter-spacing="1">MEANS, NOT IDENTITY</text>
-  ${body}`);
+/* ================= Keynote layout ================= */
+function A(theme) {
+  const t = TH[theme], L = "A";
+  titlePanel(L, "h-work", "Selected work", "Built in the open.", theme, 3);
+  PROJECTS.forEach((p, i) => {
+    const lines = wrap(p.line, 18.5, 430); const H = Math.max(196, 92 + lines.length * 27 + 62);
+    let b = panel(M, M, W - 2 * M, H - 2 * M, R, t, 10 + i);
+    b += txt(p.name, { x: 48, y: 82, size: 32, w: "semibold", fill: t.ink, ls: -0.8 }) + txt(p.status, { x: 48, y: 110, size: 15, fill: t.sub });
+    b += txt(p.cta, { x: 48, y: H - 50, size: 15, w: "medium", fill: t.ink }) + arrow(48 + measure(p.cta, 15, "medium") + 8, H - 62, 10, t.ink, 1.5);
+    lines.forEach((l, j) => (b += txt(l, { x: 360, y: 78 + j * 27, size: 18.5, fill: t.ink })));
+    const y2 = 78 + lines.length * 27 + 8;
+    b += txt(p.detail, { x: 360, y: y2, size: 14.5, fill: t.sub });
+    let px = 360; p.tags.forEach((tag) => { const w = measure(tag, 13, "medium") + 24; b += chip(px, y2 + 18, w, 28, t) + txt(tag, { x: px + 12, y: y2 + 37, size: 13, w: "medium", fill: t.ink }); px += w + 8; });
+    out(L, `p-${p.id}`, theme, W, H, `${p.name}: ${p.line}`, b);
+  });
+  { // highlights panel with header
+    const H = 330; let b = panel(M, M, W - 2 * M, H - 2 * M, R, t, 21) + txt("Highlights", { x: 48, y: 82, size: 17, w: "medium", fill: t.sub }) + txt("A few things I'm proud of.", { x: 48, y: 128, size: 42, w: "semibold", fill: t.ink, ls: -1.3 });
+    HIGHLIGHTS.forEach((x, i) => { const X = 48 + i * 270; b += txt(x.big, { x: X, y: 218, size: 52, w: "semibold", fill: t.ink, ls: -1.8 }) + txt(x.label, { x: X, y: 256, size: 15, w: "medium", fill: t.ink }); wrap(x.sub, 13.5, 240).forEach((l, j) => (b += txt(l, { x: X, y: 280 + j * 19, size: 13.5, fill: t.sub }))); });
+    out(L, "highlights", theme, W, H, HIGHLIGHTS.map((x) => `${x.big}: ${x.label}`).join("; "), b);
+  }
+  { // languages
+    const H = 300; let b = panel(M, M, W - 2 * M, H - 2 * M, R, t, 22) + txt("Languages", { x: 48, y: 82, size: 17, w: "medium", fill: t.sub }) + txt("What my code is written in.", { x: 48, y: 128, size: 42, w: "semibold", fill: t.ink, ls: -1.3 });
+    b += langBar(t, 48, 168, W - 96, 10) + langLegend(t, 48, 226, W - 96, 16);
+    out(L, "languages", theme, W, H, "Languages: " + LANGS.map(([n, p]) => `${n} ${p}%`).join(", "), b);
+  }
+  { // stack: logo grid, icon above name
+    const cols = 6, cw = (W - 96) / cols, rowH = 96; let y = 170, inner = "";
+    STACK.forEach(([k, items]) => {
+      inner += txt(k, { x: 48, y, size: 15, w: "medium", fill: t.sub }); y += 22;
+      items.forEach(([name, key], i) => {
+        if (i && i % cols === 0) y += rowH;
+        const cx = 48 + (i % cols) * cw + cw / 2;
+        inner += chip(cx - cw / 2 + 4, y, cw - 8, rowH - 12, t).replace(/rx="[\d.]+"/, 'rx="18"');
+        inner += logo(key, name, cx - 13, y + 16, 26, t) + txt(name, { x: cx, y: y + 66, size: 13, w: "medium", fill: t.ink, anchor: "middle" });
+      });
+      y += rowH + 22;
+    });
+    inner += txt("Also", { x: 48, y: y + 4, size: 15, w: "medium", fill: t.sub });
+    const cl = wrap(CONCEPTS, 15, W - 96); cl.forEach((l, j) => (inner += txt(l, { x: 48, y: y + 30 + j * 22, size: 15, fill: t.ink })));
+    const H = y + 30 + cl.length * 22 + 36;
+    out(L, "stack", theme, W, H, "Stack: " + STACK.map(([k, v]) => `${k}: ${v.map((x) => x[0]).join(", ")}`).join("; ") + ". Also: " + CONCEPTS,
+      panel(M, M, W - 2 * M, H - 2 * M, R, t, 23, { glows: 4 }) + txt("Stack", { x: 48, y: 82, size: 17, w: "medium", fill: t.sub }) + txt("Tools, not identity.", { x: 48, y: 128, size: 42, w: "semibold", fill: t.ink, ls: -1.3 }) + inner);
+  }
+  titlePanel(L, "h-links", "Contact", "Let's build something.", theme, 5);
+  linksAndFooter(L, theme);
 }
 
-/* ---------- SOCIAL BUTTONS ---------- */
-[["portfolio", "PORTFOLIO"], ["github", "GITHUB"], ["linkedin", "LINKEDIN"], ["email", "EMAIL"]].forEach(([id, label]) => {
-  const W = 220, H = 64;
-  svg(`link-${id}`, W, H, label, `
-  <rect width="${W}" height="${H}" fill="#000"/>
-  <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="none" stroke="#fff" stroke-opacity=".4"/>
-  <rect x="0" y="0" width="6" height="${H}" fill="#fff"/>
-  <text x="24" y="38" font-size="15" letter-spacing="2">${label}</text>
-  <text x="${W - 22}" y="38" font-size="15" text-anchor="end" class="dim">↗</text>`);
-});
-
-/* ---------- SIGNATURE ---------- */
-{
-  const W = 880, H = 170;
-  svg("signature", W, H, "NorthStar — a reminder of the person I'm working to become. Oussama Gader.", `
-  ${aurora(W, H, { seed: 9, gain: 0.55, cell: 8 })}
-  ${plate(0, 100, W, H - 100)}
-  <rect x="40" y="70" width="${W / 2 - 110}" height="1" fill="#fff" fill-opacity=".35"/>
-  <rect x="${W / 2 + 70}" y="70" width="${W / 2 - 110}" height="1" fill="#fff" fill-opacity=".35"/>
-  <g class="glow">${northStar(W / 2, 70, 54)}</g>
-  <text x="${W / 2}" y="140" font-size="11" class="dim" text-anchor="middle" letter-spacing="3">NORTHSTAR — A REMINDER OF THE PERSON I'M WORKING TO BECOME</text>
-  <text x="${W / 2}" y="160" font-size="11" class="mute" text-anchor="middle" letter-spacing="3">— OUSSAMA GADER</text>`);
-}
-
-console.log("profile svgs written");
+for (const th of ["dark", "light"]) A(th);
+console.log("profile sections written");
