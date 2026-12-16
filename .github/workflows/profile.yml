@@ -16,11 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install generators
+        run: npm ci --no-audit --no-fund
       - name: Recalculate languages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/update-languages.mjs
-      - name: Rebuild cards
+      - name: Rebuild panels
         run: node scripts/build-profile.mjs
       - name: Commit if changed
         run: |
