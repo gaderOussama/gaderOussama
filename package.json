@@ -1,0 +1,15 @@
+{
+  "name": "gaderoussama-profile",
+  "private": true,
+  "type": "module",
+  "description": "Generates the SVG panels for the GitHub profile README.",
+  "scripts": {
+    "build": "node scripts/hero.mjs && node scripts/build-profile.mjs",
+    "languages": "node scripts/update-languages.mjs"
+  },
+  "dependencies": {
+    "geist": "1.10.0",
+    "opentype.js": "2.0.2",
+    "simple-icons": "16.41.0"
+  }
+}
